@@ -18,7 +18,7 @@ Instead of reading word by word, a transformer looks at all the words at once. F
 
 Example: in "The animal didn't cross the street because it was too tired", attention helps the model link "it" to "animal" and not "street".
 
-## What are parameters?
+## What are parameters? (Weights)
 
 A parameter is a number that an AI model learns during training. Inside the neural network, parameters act like tiny adjustable knobs that shape the model's final answer.
 
@@ -35,7 +35,7 @@ Tokens are the small units of text that an LLM processes and generates. A token 
 
 Tokens are not necessarily the same as words. APIs usually bill by token.
 
-The **context window** is the maximum number of tokens a model can consider at once, covering both your prompt and its reply. It is a hard limit, which matters for RAG later.
+The **context window** is the maximum number of tokens a model can process at once during a request-response cycle, including input and generated output. It is a hard limit, which matters for RAG later.
 
 ### Try it: OpenAI Tokenizer
 
@@ -63,6 +63,18 @@ The weights are published, so you can download and run them yourself, on your la
 - **Cons:** You need suitable hardware, bigger models are expensive to run, and the very best models are often still closed.
 
 **Open source vs open weights.** Most "open source" LLMs are really **open weights**. You get the trained model but usually not the training data or full training code. Licences also differ: some allow any use, others limit commercial use. Check the licence before building a product on one.
+
+### Open models without internet
+
+A local model can answer questions without an internet connection because it learned patterns, relationships and information during training. It does not store facts like a database or a set of organised records. Knowledge is spread across the parameters as statistical patterns.
+
+So what if you ask something the model has never encountered? It might:
+
+- Tell you it doesn't have that information.
+- Generate a plausible but incorrect answer. This is called a **hallucination**.
+- Answer using information already present in your prompt.
+
+By default, an LLM generates answers based on its pre-trained knowledge and the information provided in its context. It does not automatically have access to the internet. We can give a locally running model internet access through external tools such as web-search APIs. However, the accuracy of its final answers depends on both the model's capabilities (weights) and the quality and relevance of the retrieved information.
 
 ### Quick comparison
 
@@ -117,98 +129,6 @@ An analogy: a student learns from an expert's worked solutions instead of workin
 - **Why it's used:** Smaller models cost less, respond faster and can run on devices like phones and laptops.
 - **Trade-off:** The student is usually a bit worse than the teacher, especially on hard tasks.
 - **Licensing:** Providers' terms may restrict using their model's outputs to train a competing model, so check them.
-
-## What does a model know without the internet?
-
-A local model can answer questions without an internet connection because it learned patterns, relationships and information during training. It does not store facts like a database or a set of organised records. Knowledge is spread across the parameters as statistical patterns.
-
-So what if you ask something the model has never encountered? It might:
-
-- Tell you it doesn't have that information.
-- Generate a plausible but incorrect answer. This is called a **hallucination**.
-- Answer using information already present in your prompt.
-
-This is where RAG comes in.
-
-## RAG (Retrieval-Augmented Generation)
-
-**Definition:** RAG is an architecture that retrieves relevant information from external knowledge sources and provides it as context to an LLM, so it can generate more relevant and informed answers.
-
-RAG does not necessarily require the internet. You can retrieve information from local documents or databases too.
-
-### Model vs application
-
-No LLM, open or closed, has RAG built in. RAG, web search and external tools come from the **application built around the model**. Closed-source products like ChatGPT bundle these features for you. With a local model such as Llama running in Ollama, you build that layer yourself.
-
-### 1. Knowledge sources
-
-RAG can retrieve information from:
-
-- Documents: PDF, Word, TXT, Markdown.
-- Databases: MySQL, PostgreSQL, MongoDB.
-- Websites: internet URLs and technical documentation.
-- APIs and cloud storage.
-
-Vector databases such as ChromaDB and Pinecone are not original sources. They are where the embeddings of those sources are stored (see step 4 below).
-
-### 2. How RAG works
-
-1. **Data ingestion:** Collect information from documents, databases or websites.
-2. **Chunking:** Split large documents into smaller sections. This is needed because of the model's limited context window.
-3. **Embedding:** Convert each chunk into a numerical vector with an embedding model.
-4. **Storage:** Store the embeddings, along with the original chunk text, in a vector database (commonly used).
-5. **Retrieval:** Embed the user's question with the same embedding model, then find the stored chunks whose vectors are most similar to it.
-6. **Generation:** Pass the retrieved chunks to the LLM as context to generate an answer.
-
-The LLM never sees the vectors. It only sees the retrieved text. The vectors are just how you search.
-
-### 3. RAG approaches
-
-- **Pre-indexed RAG:** Fetch and index information beforehand. Retrieve relevant content from the stored knowledge base when a question arrives.
-- **Dynamic retrieval:** Fetch information from URLs, websites or APIs when a question arrives, then pass it straight to the LLM.
-
-### 4. RAG vs web search
-
-| RAG | Web search |
-|---|---|
-| Architecture for retrieving relevant knowledge and augmenting LLM prompts. | Capability to find information on the internet. |
-| Can use documents, databases, websites, APIs, etc. | Primarily searches online sources. |
-| Can work without internet. | Usually requires internet. |
-| Commonly uses vector databases, but doesn't require them. | Doesn't require vector databases. |
-| Often retrieves from a predefined knowledge base. | Can discover new and current online information. |
-| Can work with private company documentation. | Usually searches publicly accessible information. |
-
-**Can they work together?** Yes. Web search can act as a retrieval source in a RAG workflow. For example, an AI assistant could:
-
-- Use RAG to retrieve internal company documentation.
-- Use web search to find the latest public documentation.
-- Pass both sets of information to an LLM to generate an answer.
-
-### 5. Example technology stack
-
-| Component | Technology |
-|---|---|
-| LLM | Llama model, run via Ollama |
-| RAG framework | LangChain / LlamaIndex |
-| Embeddings | An embedding model, for example `nomic-embed-text` |
-| Vector database | ChromaDB |
-| Web retrieval | Search API / web scraper |
-
-### 6. Important points to remember
-
-- RAG does not inherently require a vector database.
-- RAG does not inherently require internet access.
-- Web search and RAG can work together.
-- RAG provides additional context. It does not retrain or modify the LLM's parameters, so you can update the knowledge without retraining.
-- RAG reduces hallucination but does not remove it. Poor retrieval leads to poor answers, and the model can still ignore or misread the context.
-
-### Three concepts to remember
-
-1. **LLM parameters:** What the model learned during training.
-2. **Inference:** Using what the model learned to generate responses.
-3. **RAG:** Giving the model access to additional external information when answering.
-
-**Key takeaway:** RAG gives an LLM access to external knowledge at inference time, allowing it to answer questions using information beyond what it learned during training. Web search finds information on the internet, whereas RAG is an architecture for retrieving relevant information and adding it to the LLM's input.
 
 ## Other terms you'll see
 
