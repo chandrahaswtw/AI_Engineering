@@ -6,7 +6,7 @@ Personal notes and code while learning AI engineering. This page is a beginner-f
 
 A Large Language Model (LLM) is a program trained on huge amounts of text to predict what text should come next. That one skill lets it answer questions, write code, summarise documents and hold a conversation.
 
-A model is mostly a big file of numbers called **weights** (also called parameters). Training adjusts the weights. Running the model ("inference") uses them to produce text.
+A model is mostly a big file of numbers called **weights** (also called parameters). Training adjusts the weights. Running the model ("inference") uses them to produce text. Inference is the live process of giving an AI a prompt and getting an answer back.
 
 ## GPT: Generative pre-trained transformer.
 
@@ -43,11 +43,6 @@ The **context window** is the maximum number of tokens a model can consider at o
 
 Different model families use different tokenizers, so counts from this tool are exact only for OpenAI models. For other models such as Llama or Gemma, treat them as a rough estimate.
 
-
-
-## What is inference?
-
-**Inference** means using a trained model to generate a response. Training changes the parameters. Inference only uses them.
 
 ## Closed-source vs open-source LLMs
 
