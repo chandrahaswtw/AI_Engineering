@@ -41,6 +41,57 @@ OpenAI(base_url="http://localhost:11434/v1", api_key="ollama")
 - The SDK requires an `api_key`, but Ollama ignores the value, so `"ollama"` is a placeholder. This function doesn't use `OPENAI_API_KEY`.
 - The model is `gemma3:270m`. It has to be pulled first (`ollama pull gemma3:270m`), and `ollama list` shows what is installed.
 
+#### How Ollama uses the OpenAI SDK (and using it with non-OpenAI models)
+
+<u>***The idea***</u>
+
+The OpenAI SDK is an HTTP client for one API shape: `POST {base_url}/chat/completions` with a JSON body of `model` and `messages`, returning `choices[0].message.content`. Nothing in the SDK checks that the server is actually OpenAI. It sends that request to whatever `base_url` it is given.
+
+So any server that implements the same endpoints and JSON format works with the SDK unchanged. Ollama does this by serving an OpenAI-compatible API under `/v1`.
+
+```
+OpenAI SDK  --POST http://localhost:11434/v1/chat/completions-->  Ollama  -->  gemma3:270m
+```
+
+<u>***What changes between OpenAI and Ollama***</u>
+
+Only the client construction:
+
+```python
+# OpenAI
+client = OpenAI()  # base_url defaults to https://api.openai.com/v1, key from OPENAI_API_KEY
+
+# Ollama
+client = OpenAI(base_url="http://localhost:11434/v1", api_key="ollama")
+```
+
+Everything after that is identical: `client.chat.completions.create(model=..., messages=...)`, the message format, and reading `response.choices[0].message.content`. Only the `model` value changes (`gemma3:270m` is an Ollama model name).
+
+- `base_url`: where requests go.
+- `api_key`: the SDK refuses to build a client without one. Ollama has no auth and ignores it, so any string works.
+- `model`: must be a model the target server knows about.
+
+This is the same call as the raw `requests` version in `openai_api.py`, just with a different URL.
+
+<u>***Other providers that work the same way***</u>
+
+Many providers and tools expose an OpenAI-compatible endpoint, so the same SDK works by changing `base_url`, `api_key` and `model`:
+
+| Target | Typical `base_url` |
+|--------|--------------------|
+| Ollama (local) | `http://localhost:11434/v1` |
+| LM Studio (local) | `http://localhost:1234/v1` |
+| vLLM (self-hosted) | `http://localhost:8000/v1` |
+| OpenRouter, Together, Groq, etc. | provider's documented `/v1` URL (check their docs, since they change) |
+
+Pass the provider's own API key and model name. Hosted providers need a real key.
+
+<u>***Why this matters***</u>
+
+- **Switching providers is cheap.** Code written against the SDK can move between OpenAI, a local model and other providers by changing config, not logic.
+- **Local development is free.** You can build and test against Ollama, then point at a hosted model later.
+- **No lock-in to the SDK's models.** The SDK is just the transport. The model is whatever is behind the URL.
+
 ### `s04_tiktoken_example.py`: Tokenization with `tiktoken`
 
 Demonstrates how text is encoded into token IDs and decoded back into text using OpenAI's `tiktoken` library.
@@ -50,6 +101,43 @@ encoding = tiktoken.encoding_for_model("gpt-4o")
 tokens = encoding.encode("Hello, world!")
 decoded = encoding.decode(tokens)
 ```
+
+## What is `tiktoken` and what does it do?
+
+**`tiktoken`** is OpenAI's fast, open-source **BPE (Byte Pair Encoding) tokenizer** library written in Rust with Python bindings.
+
+### Core Purpose
+
+Large Language Models (LLMs) do not process text as strings or characters. Instead, they process sequences of numbers called **token IDs**, where each token represents a word, subword, punctuation mark, or whitespace.
+
+`tiktoken` performs two-way conversion:
+
+1. **Encoding (`text -> token IDs`)**: Breaks down text into subwords and maps them to integer IDs.
+   ```python
+   encoding.encode("Hello, world! Tiktoken is fast.")
+   # -> [13225, 11, 2375, 0, 353, 8251, 2488, 382, 5661, 13]
+   ```
+2. **Decoding (`token IDs -> text`)**: Reconstructs the original string from token IDs.
+   ```python
+   encoding.decode([13225, 11, 2375, 0, ...])
+   # -> "Hello, world! Tiktoken is fast."
+   ```
+
+### Why use `tiktoken` in AI Engineering?
+
+- **Cost Estimation**: LLM APIs charge per input and output token. `tiktoken` lets you calculate token usage and costs before sending a request.
+- **Context Window Management**: Models enforce strict token limits (e.g., 128k tokens for `gpt-4o`). Token counting prevents prompts or chat histories from being unexpectedly cut off.
+- **RAG & Document Chunking**: Splitting documents by token count (rather than raw character count) ensures chunks fit model context and embedding boundaries cleanly.
+- **Speed**: Built in Rust, `tiktoken` is significantly faster than standard pure-Python tokenizers when processing large volumes of text.
+
+### Common Encodings by Model
+
+| Encoding | Primary Models | Vocabulary Size |
+|---|---|---|
+| `o200k_base` | `gpt-4o`, `gpt-4o-mini`, `o1` | ~200,000 tokens |
+| `cl100k_base` | `gpt-4`, `gpt-3.5-turbo`, `text-embedding-3-*` | ~100,000 tokens |
+| `p50k_base` | Legacy GPT-3 models (e.g., `text-davinci-003`) | ~50,000 tokens |
+
 
 ### `s05_illusion_of_memory.py`: The Illusion of Memory
 
@@ -109,6 +197,8 @@ Because LLMs are stateless, previous conversation turns do not persist on the se
    - **Conversation Summarization**: Using an LLM to periodically summarize older turns and keeping only the running summary.
    - **RAG / Vector Retrieval**: Storing past conversation turns in a database and retrieving only turns relevant to the current prompt.
 
+# Other concepts
+
 ## How LLM API Costs Work
 
 API pricing is based on **token usage** split into two billing categories:
@@ -127,99 +217,6 @@ $$\text{Billed Output Tokens} = \text{Visible Response Tokens} + \text{Hidden Re
 
 Providers charge for these tokens because generating internal reasoning steps consumes the same GPU compute time, memory, and context window space as generating regular text.
 
-## What is `tiktoken` and what does it do?
-
-**`tiktoken`** is OpenAI's fast, open-source **BPE (Byte Pair Encoding) tokenizer** library written in Rust with Python bindings.
-
-### Core Purpose
-
-Large Language Models (LLMs) do not process text as strings or characters. Instead, they process sequences of numbers called **token IDs**, where each token represents a word, subword, punctuation mark, or whitespace.
-
-`tiktoken` performs two-way conversion:
-
-1. **Encoding (`text -> token IDs`)**: Breaks down text into subwords and maps them to integer IDs.
-   ```python
-   encoding.encode("Hello, world! Tiktoken is fast.")
-   # -> [13225, 11, 2375, 0, 353, 8251, 2488, 382, 5661, 13]
-   ```
-2. **Decoding (`token IDs -> text`)**: Reconstructs the original string from token IDs.
-   ```python
-   encoding.decode([13225, 11, 2375, 0, ...])
-   # -> "Hello, world! Tiktoken is fast."
-   ```
-
-### Why use `tiktoken` in AI Engineering?
-
-- **Cost Estimation**: LLM APIs charge per input and output token. `tiktoken` lets you calculate token usage and costs before sending a request.
-- **Context Window Management**: Models enforce strict token limits (e.g., 128k tokens for `gpt-4o`). Token counting prevents prompts or chat histories from being unexpectedly cut off.
-- **RAG & Document Chunking**: Splitting documents by token count (rather than raw character count) ensures chunks fit model context and embedding boundaries cleanly.
-- **Speed**: Built in Rust, `tiktoken` is significantly faster than standard pure-Python tokenizers when processing large volumes of text.
-
-### Common Encodings by Model
-
-| Encoding | Primary Models | Vocabulary Size |
-|---|---|---|
-| `o200k_base` | `gpt-4o`, `gpt-4o-mini`, `o1` | ~200,000 tokens |
-| `cl100k_base` | `gpt-4`, `gpt-3.5-turbo`, `text-embedding-3-*` | ~100,000 tokens |
-| `p50k_base` | Legacy GPT-3 models (e.g., `text-davinci-003`) | ~50,000 tokens |
-
-## How Ollama uses the OpenAI SDK (and using it with non-OpenAI models)
-
-### The idea
-
-The OpenAI SDK is an HTTP client for one API shape: `POST {base_url}/chat/completions` with a JSON body of `model` and `messages`, returning `choices[0].message.content`. Nothing in the SDK checks that the server is actually OpenAI. It sends that request to whatever `base_url` it is given.
-
-So any server that implements the same endpoints and JSON format works with the SDK unchanged. Ollama does this by serving an OpenAI-compatible API under `/v1`.
-
-```
-OpenAI SDK  --POST http://localhost:11434/v1/chat/completions-->  Ollama  -->  gemma3:270m
-```
-
-### What changes between OpenAI and Ollama
-
-Only the client construction:
-
-```python
-# OpenAI
-client = OpenAI()  # base_url defaults to https://api.openai.com/v1, key from OPENAI_API_KEY
-
-# Ollama
-client = OpenAI(base_url="http://localhost:11434/v1", api_key="ollama")
-```
-
-Everything after that is identical: `client.chat.completions.create(model=..., messages=...)`, the message format, and reading `response.choices[0].message.content`. Only the `model` value changes (`gemma3:270m` is an Ollama model name).
-
-- `base_url`: where requests go.
-- `api_key`: the SDK refuses to build a client without one. Ollama has no auth and ignores it, so any string works.
-- `model`: must be a model the target server knows about.
-
-This is the same call as the raw `requests` version in `openai_api.py`, just with a different URL.
-
-### Other providers that work the same way
-
-Many providers and tools expose an OpenAI-compatible endpoint, so the same SDK works by changing `base_url`, `api_key` and `model`:
-
-| Target | Typical `base_url` |
-|--------|--------------------|
-| Ollama (local) | `http://localhost:11434/v1` |
-| LM Studio (local) | `http://localhost:1234/v1` |
-| vLLM (self-hosted) | `http://localhost:8000/v1` |
-| OpenRouter, Together, Groq, etc. | provider's documented `/v1` URL (check their docs, since they change) |
-
-Pass the provider's own API key and model name. Hosted providers need a real key.
-
-### Why this matters
-
-- **Switching providers is cheap.** Code written against the SDK can move between OpenAI, a local model and other providers by changing config, not logic.
-- **Local development is free.** You can build and test against Ollama, then point at a hosted model later.
-- **No lock-in to the SDK's models.** The SDK is just the transport. The model is whatever is behind the URL.
-
-### Caveats
-
-- **Compatibility varies.** `chat/completions` basics (messages, `model`, `temperature`, `max_tokens`, streaming) are usually supported. Newer or OpenAI-specific features may be missing or behave differently, such as the Responses API, some tool-calling and structured-output options, embeddings, images and audio. Check the provider's compatibility docs.
-- **Model names are provider-specific.** `gpt-...` names only exist at OpenAI. Ollama uses names from `ollama list`.
-- **Response quality and behavior differ by model.** `gemma3:270m` is tiny, so its replies are far weaker than a hosted model's.
-- **Type hints still say "OpenAI".** Imports like `ChatCompletionMessageParam` only describe the request shape. They don't tie you to OpenAI's servers.
 
 ## Streaming responses (`stream=True`)
 
