@@ -7,6 +7,10 @@ from ai_engineering.ch01_calling_llms import (
     use_tiktoken,
     use_openai_memory_illusion,
     create_brouchre,
+    inference,
+    use_google_ai_sdk,
+    use_langchain,
+    use_llmlite,
 )
 
 from ai_engineering.utils.scraping import get_subroutes, scrape_content
@@ -18,7 +22,12 @@ load_dotenv()
 
 
 def main() -> None:
-    print(create_brouchre("Hugging face", "https://huggingface.co/tasks"))
+
+    # print(create_brouchre("Hugging face", "https://huggingface.co/tasks"))
+    # print(inference())
+    # print(use_google_ai_sdk())
+    # print(use_langchain())
+    use_llmlite()
 
 
 if __name__ == "__main__":

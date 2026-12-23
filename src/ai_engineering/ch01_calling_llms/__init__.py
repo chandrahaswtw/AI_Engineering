@@ -6,6 +6,12 @@ from ai_engineering.ch01_calling_llms.s05_illusion_of_memory import (
     use_openai_memory_illusion,
 )
 from ai_engineering.ch01_calling_llms.s06_create_brouchre import create_brouchre
+from ai_engineering.ch01_calling_llms.s07_inference import (
+    inference,
+)
+from ai_engineering.ch01_calling_llms.s08_gemini_api import use_google_ai_sdk
+from ai_engineering.ch01_calling_llms.s09_langchain import use_langchain
+from ai_engineering.ch01_calling_llms.s10_lite_llm import use_llmlite
 
 __all__ = [
     "use_ollama",
@@ -14,4 +20,8 @@ __all__ = [
     "use_openai_memory_illusion",
     "use_tiktoken",
     "create_brouchre",
+    "inference",
+    "use_google_ai_sdk",
+    "use_langchain",
+    "use_llmlite",
 ]

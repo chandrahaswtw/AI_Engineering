@@ -9,6 +9,12 @@ This package sends the same chat request to a model in three different ways. The
 | [`s03_ollama_api.py`](s03_ollama_api.py) | `use_ollama()` | Ollama (local) | `openai` SDK, pointed at Ollama |
 | [`s04_tiktoken_example.py`](s04_tiktoken_example.py) | `use_tiktoken()` | Local / OpenAI Tokenizer | `tiktoken` BPE tokenization & token counting |
 | [`s05_illusion_of_memory.py`](s05_illusion_of_memory.py) | `use_openai_memory_illusion()` | OpenAI | Multi-turn chat history via `messages` |
+| [`s06_create_brouchre.py`](s06_create_brouchre.py) | `create_brouchre()` | OpenAI | Scraping + JSON mode + streaming |
+| [`s07_inference.py`](s07_inference.py) | `inference()` | OpenAI | `reasoning_effort` parameter |
+| [`s08_gemini_api.py`](s08_gemini_api.py) | `use_google_ai_sdk()` | Google Gemini | `google-genai` SDK |
+| [`s09_langchain.py`](s09_langchain.py) | `use_langchain()` | OpenAI | LangChain `ChatOpenAI` |
+| [`s10_lite_llm.py`](s10_lite_llm.py) | `use_llmlite()` | OpenAI (via LiteLLM) | LiteLLM `completion()` |
+
 
 All functions are exported from [`__init__.py`](__init__.py).
 
@@ -321,3 +327,61 @@ Requirements:
 
 - `use_openai()` and `use_openai_api()` use the model name `gpt-6-luna`. Change it if your key can't use that model.
 - `use_openai_api()` handles HTTP errors only through `raise_for_status()`. Timeouts, connection failures and unexpected response shapes are not handled specially.
+
+## Inference
+
+We can give an extra parameter as `reasoning_effort`. This is called inferencing. Example as below:
+
+```
+response = client.chat.completions.create(
+    model="gpt-6-luna", messages=messages, reasoning_effort="low"
+)
+```
+
+Training-Time vs. Inference-Time Scaling
+
+- Training-Time Scaling (Upfront Intuition): Spending compute before deployment to bake intelligence into the model's weights.
+	• Levers: Larger model size (more parameters), bigger training datasets (more tokens), and longer post-training (RL/fine-tuning).
+	• Cost: Paid once upfront; raises the model's baseline speed and accuracy on every request.
+- Inference-Time Scaling (On-Demand "Scratch Paper"): Spending extra compute per request at runtime to let the model think through hard problems.
+	• Cost: Paid on every request; increases latency and token usage dynamically based on task difficulty.
+
+Other notes:
+
+- Best practice: Default to minimal/low reasoning for simple tasks, route only hard problems to medium/high, and set explicit max_tokens / thinking budget caps to prevent runaway costs.
+- Mostly it's true: A low trained model with high inference performs equal to a high trained model with low inference. 
+
+## Prompt caching
+
+Prompt caching lets an LLM provider reuse work it has already done on the start of a prompt, so repeated requests that share that start are cheaper and faster.
+
+### How it works
+
+Before a model generates anything, it processes every input token and builds internal attention state (the KV cache). If many requests begin with the same text, such as a long system prompt, tool definitions, a document or earlier chat history, that processing is identical each time. The provider stores the state for that shared start and reuses it on the next request. Only the new part of the prompt is processed from scratch.
+
+```
+Request 1: [system prompt + document .......][question A]
+            └── processed, then cached ──┘    └─ new ─┘
+
+Request 2: [system prompt + document .......][question B]
+            └── cache hit (cheap, fast) ──┘   └─ new ─┘
+```
+
+### Key points
+
+- **Prefix match:** only the beginning of the prompt can be cached, and the match must be exact. If the first changed token is early in the prompt, everything after it misses the cache. Put stable content (system prompt, instructions, documents) first and variable content (the user's question) last.
+- **Cost:** cached input tokens are billed at a discount. The discount varies by provider and model, so check current pricing.
+- **Latency:** cache hits reduce time to the first token, which helps most with long prompts.
+- **Output is unchanged:** caching affects input processing only. The model still generates a fresh reply.
+- **Minimum size and lifetime:** providers usually require a minimum prompt length before caching applies. Cached entries expire after a short period, typically minutes, unless reuse keeps them warm.
+- **How you turn it on:** this differs by provider. OpenAI applies it automatically to long enough prompts. Anthropic needs explicit cache markers in the request. Gemini supports both implicit and explicit caching. Check each provider's docs.
+- **Where to see it:** the response `usage` object usually reports how many input tokens were served from cache. For OpenAI this is `usage.prompt_tokens_details.cached_tokens`.
+
+### Connection to this chapter
+
+[`s05_illusion_of_memory.py`](s05_illusion_of_memory.py) resends the whole chat history on every call, so the earlier turns form a growing shared prefix. That is the case caching helps most with, since the resent history is billed as input tokens each time. See also [How LLM API Costs Work](#how-llm-api-costs-work).
+
+### Don't confuse it with
+
+Response caching, where an application stores a full answer and returns it for an identical question without calling the model. Prompt caching still calls the model every time.
+
