@@ -169,6 +169,10 @@ When chat applications (like ChatGPT) appear to remember previous turns, the cli
 - **With history sent**: The model sees the prior `"I am chandra"` text within its prompt context and answers correctly.
 - **Without history sent**: The model only receives `"What is my name"` with no context, and cannot know who you are.
 
+### Dynamic prompts
+
+So while we are passing the entire history back, we can modify the system prompt based on last response. This allows us to influence the LLM's behavior and change the direction or flow of the conversation.
+
 ## What is the Context Window?
 
 ### Definition

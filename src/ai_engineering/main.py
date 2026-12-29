@@ -12,7 +12,7 @@ from ai_engineering.ch01_calling_llms import (
     use_langchain,
     use_llmlite,
 )
-
+from ai_engineering.ch02_gradio_ui import create_ui
 from ai_engineering.utils.scraping import get_subroutes, scrape_content
 
 # Running load_dotenv() once at the entrypoint (main.py) is enough.
@@ -27,7 +27,9 @@ def main() -> None:
     # print(inference())
     # print(use_google_ai_sdk())
     # print(use_langchain())
-    use_llmlite()
+    # use_llmlite()
+    demo = create_ui()
+    demo.launch()
 
 
 if __name__ == "__main__":
