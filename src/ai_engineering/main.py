@@ -16,6 +16,7 @@ from ai_engineering.ch02_gradio_ui_tools import (
     create_ui,
     create_chat_ui,
     create_dynamic_prompt_chat_ui,
+    create_tools_ui,
 )
 from ai_engineering.utils.scraping import get_subroutes, scrape_content
 
@@ -41,8 +42,12 @@ def main() -> None:
     # chat_demo.launch()
 
     # Dynamic system prompt Chat UI demo:
-    dynamic_chat_demo = create_dynamic_prompt_chat_ui()
-    dynamic_chat_demo.launch()
+    # dynamic_chat_demo = create_dynamic_prompt_chat_ui()
+    # dynamic_chat_demo.launch()
+
+    # Tool calling UI demo (ticket prices):
+    tools_demo = create_tools_ui()
+    tools_demo.launch()
 
 
 if __name__ == "__main__":
