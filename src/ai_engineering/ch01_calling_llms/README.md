@@ -389,3 +389,29 @@ Request 2: [system prompt + document .......][question B]
 
 Response caching, where an application stores a full answer and returns it for an identical question without calling the model. Prompt caching still calls the model every time.
 
+## Does LLM use tools behind the scenes?
+
+The LLM doesn't run tools itself. We give it a list of available tools (name, description, parameters) with the request. When it needs one, it replies with a tool-call request instead of a final answer. Our application code runs the tool, sends the result back as a tool message, and the model continues, possibly calling more tools, until it produces a final answer. Some providers also host built-in tools and run them server-side.
+
+A tool can make another call to LLM
+
+```
+tools = [{
+    "type": "function",
+    "function": {
+        "name": "get_weather",
+        "description": "Get current weather for a city",
+        "parameters": {
+            "type": "object",
+            "properties": {"city": {"type": "string"}},
+            "required": ["city"],
+        },
+    },
+}]
+
+response = client.chat.completions.create(
+    model="gpt-4o",
+    messages=messages,
+    tools=tools,          # <-- tell the LLM what tools you have
+)
+```

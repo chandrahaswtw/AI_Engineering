@@ -12,7 +12,11 @@ from ai_engineering.ch01_calling_llms import (
     use_langchain,
     use_llmlite,
 )
-from ai_engineering.ch02_gradio_ui import create_ui
+from ai_engineering.ch02_gradio_ui_tools import (
+    create_ui,
+    create_chat_ui,
+    create_dynamic_prompt_chat_ui,
+)
 from ai_engineering.utils.scraping import get_subroutes, scrape_content
 
 # Running load_dotenv() once at the entrypoint (main.py) is enough.
@@ -28,8 +32,17 @@ def main() -> None:
     # print(use_google_ai_sdk())
     # print(use_langchain())
     # use_llmlite()
-    demo = create_ui()
-    demo.launch()
+    # Single-turn UI demo:
+    # demo = create_ui()
+    # demo.launch()
+
+    # Multi-turn conversational Chat UI demo:
+    # chat_demo = create_chat_ui()
+    # chat_demo.launch()
+
+    # Dynamic system prompt Chat UI demo:
+    dynamic_chat_demo = create_dynamic_prompt_chat_ui()
+    dynamic_chat_demo.launch()
 
 
 if __name__ == "__main__":
